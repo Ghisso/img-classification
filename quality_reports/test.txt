@@ -1,0 +1,80 @@
+Just a test to see if the file is being synced to HF bucket.
+
+--- Appended by Copilot on 2026-05-15
+Sync test: line 1
+Sync test: line 2
+
+--- Post-restart sync test on 2026-05-15 (after VS Code restart)
+Sync verification: line A
+Sync verification: line B
+--- VS Code restart test 2 on 2026-05-15
+Sync check: line X
+Sync check: line Y
+
+--- VS Code restart test 3 on 2026-05-15
+Hook sync check: line 1
+Hook sync check: line 2
+
+--- VS Code restart test 4 on 2026-05-15
+Final sync check: line 1
+Final sync check: line 2
+
+--- VS Code restart test 5 on 2026-05-15
+Post-restart sync check: line 1
+Post-restart sync check: line 2
+
+--- Codex sync test on 2026-05-15
+Codex verification: line alpha
+Codex verification: line beta
+
+--- VS Code restart test 6 on 2026-05-15
+True end append: line 1
+True end append: line 2
+
+Codex sync check after VS Code restart.
+Added on 2026-05-15 to confirm .claude quality report syncing.
+This line is intentionally simple so follow-up sync verification is obvious.
+
+--- Restart sync test on 2026-05-15T13:19:45Z
+After hooks=true config: line 1
+After hooks=true config: line 2
+After hooks=true config: line 3
+
+--- Manual hook logger fix sync test on 2026-05-15T13:30:15Z
+Logger fallback check: line 1
+Logger fallback check: line 2
+Logger fallback check: line 3
+
+--- Session log fallback fixed sync test on 2026-05-15T13:34:03Z
+Fallback logger fixed: line 1
+Fallback logger fixed: line 2
+Fallback logger fixed: line 3
+
+--- Post-restart hook reload sync test on 2026-05-15T13:40:21Z
+Hook reload confirmed: line 1
+Hook reload confirmed: line 2
+Hook reload confirmed: line 3
+
+--- VS Code restart test 7 on 2026-05-15 Manual
+True end append: line 1
+True end append: line 2
+Codex sync check - 2026-05-15
+
+--- Auto sync + hook log check on 2026-05-15T15:05:20Z
+Appended from Codex to confirm quality_reports syncing and Stop hook logging.
+
+--- Auto sync + hook confirmation append on 2026-05-15T15:32:59Z
+Codex appended this line to validate hooks and Hugging Face Hub auto-sync behavior.
+Hook test - Sat May 16 00:37:19 JST 2026
+
+--- Claude Code sync test on 2026-05-15T
+Appended by Claude Code to confirm hooks and auto-sync to HF bucket.
+Sync verification: line 1
+Sync verification: line 2
+
+Codex uv-default guidance append and HF auto-sync confirmation - 2026-05-15
+
+Codex repeat append confirming uv command guidance and HF bucket auto-sync - 2026-05-15
+
+--- Claude Code CLAUDE.md sync test on 2026-05-15
+Appended by Claude Code to verify auto-sync to HF Hub works after reading CLAUDE.md.
