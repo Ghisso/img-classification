@@ -1,0 +1,193 @@
+# Generated from shared/mcp/servers.json.
+# Codex lists this repository's skills from .agents/skills/. The [[skills.config]]
+# entries below add no skill of their own. Codex documents them as per-skill on/off
+# switches; the spike did not test that.
+# Observed 2026-11-13 (codex-cli 0.147.0): every shipped skill was listed once from
+# .agents/skills/; without that folder these entries alone listed none; project trust
+# did not change the listing. Evidence: the client spike report
+# .claude/explorations/2026-11-12_skills-trim-client-spike/REPORT.md in the bootstrap's
+# AI state.
+# Semble and Context Mode are optional; missing binaries should warn, not block.
+# Hooks are enabled by default in current Codex, so no flat features block is emitted.
+# Preserve the MultiAgent V2 routing shim until trusted native probes prove removal.
+# See docs/2026-08-08-codex-routing-compatibility.md in the bootstrap source.
+# Codex resolves a non-absolute skill `path` relative to config.toml; the generated
+# bundle cannot know the consumer's absolute path, so each skill points at
+# ../.claude/skills/<name>/SKILL.md relative to this config. This relative form is
+# the tested contract: validate_targets.py asserts it structurally in two places -
+# validate_mcp_and_hooks ("../.claude/skills/" in config) and validate_skills_and_paths
+# (the enabled-skill path set must equal the shared/skills SKILL.md set exactly).
+# Runtime resolution follows Codex's documented relative-path handling (docs accessed
+# 2026-07-03); see architecture-review-2026-07.md appendix B for the epistemic status.
+#
+# The interactive session model and effort are intentionally unpinned so users can
+# choose them manually. Custom agents set their own values from
+# model_intent.openai-codex according to task role.
+
+[agents]
+max_concurrent_threads_per_session = 6
+max_depth = 1
+
+[features.multi_agent_v2]
+hide_spawn_agent_metadata = false
+tool_namespace = "agents"
+
+[mcp_servers.semble]
+command = "uvx"
+args = ["--from", "semble[mcp]", "semble"]
+
+[mcp_servers.context-mode]
+command = "bash"
+args = ["-c", "REPO_ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; exec \"$REPO_ROOT/.claude/hooks/scripts/context-mode-dispatch.sh\" server"]
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
+
+[[skills.config]]
+path = "../.claude/skills/add-dependency/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/bentoml-service/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/caveman/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/code-review/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/code-style/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/commit/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/concept-to-image/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/context-status/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/create-feature/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/data-analysis/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/data-and-graph-pitfalls/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/debug-investigator/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/deep-audit/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/devils-advocate/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/documentation/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/draw-io/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/gradio-streamlit/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/haystack/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/html-presentation/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/humanize/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/hydra-config/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/integration-gate-spike/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/knowledge-refresh/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/learn/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/literature-review/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/md-to-pdf/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/onboard/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/plan-decomposition/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/ponytail/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/ponytail-review/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/prompt-lab/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/rag-auditor/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/research-critique/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/safe-consumer-bootstrap-refresh/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/setup-project/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/testing-patterns/SKILL.md"
+enabled = true
+
+[[skills.config]]
+path = "../.claude/skills/text-to-sql-safety/SKILL.md"
+enabled = true

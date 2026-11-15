@@ -1,113 +1,45 @@
 ---
-description: "Always-on: Quality gates, verification commands, scoring rubric, and testing protocol. Load when verifying, testing, or scoring code."
+description: "Always-on: Quality gates, verification commands, and testing protocol. Load when verifying or testing code."
+applicability: always
 ---
 
 # Quality Gates & Testing Protocol
 
----
-
-## Verification Commands (run after every task)
+## Verification Commands
 
 ```bash
-uv run pytest tests/ -q --tb=short          # All tests
-uv run mypy src/ --ignore-missing-imports --explicit-package-bases  # Type check
-uv run ruff check src/ tests/              # Lint (0 violations required)
+uv run python .claude/scripts/verify.py fast --format json
 ```
 
-**Testing order:** unit tests → existing tests (regression) → E2E (if applicable).
-**Never claim completion without running all three.**
+`verify.py` is the single authority for deterministic measurement. During IMPLEMENT use `fast` and project-native focused checks, not the full suite after every small edit; `closeout.instructions.md` orders the final `phase` and `closeout` runs.
 
----
+**Consumer-native scope.** Bootstrap authoring repositories keep explicit `shared`, `scripts`, and `tests` checks. Installed consumers use project-native configuration: Ruff excludes the bootstrap-owned `.claude` runtime, pytest uses native discovery, and Mypy uses its config's `files`, `packages`, or `modules` setting before the conventional `src/` fallback. If a required scope or config cannot be resolved safely, verification returns `UNVERIFIED`.
 
-## Mock vs Real Objects
+Never claim completion without running the unit, regression, and E2E tests the repository has; see `tests.instructions.md`.
 
-See `tests.instructions.md` for detailed mocking rules.
+## Verification Detail
 
-> Quick guideline: Mock external services (API, DB, LLM). Use real objects for configs, dataclasses, pure functions.
+There is no numeric score. A real lint, type, or test problem is `FAIL`; a tool that could not be measured is `UNVERIFIED`, never a silent pass.
 
----
+| Signal | Source | Result |
+|---|---|---|
+| Any mypy type errors | `mypy --ignore-missing-imports --explicit-package-bases` | `FAIL` |
+| Any pytest failures | `pytest tests/ -q` | `FAIL` |
+| Any ruff violation or unformatted file | `ruff check` and `ruff format --check` | `FAIL` |
 
-## Coverage Target
+## Severity-Gated Findings
 
-80%+ on critical paths (`src/`). Run: `uv run pytest tests/ --cov=src --cov-report=term-missing`
+A findings report carries a git freshness binding, severity counts, `schema_version: 2`, the reviewer's `gate_result`, and `open_requests`. Only the orchestrator persists it:
 
-Every bug fix MUST include a regression test.
-
----
-
-## Async Tests
-
-```python
-@pytest.mark.asyncio
-async def test_async_operation() -> None:
-    result = await my_async_function()
-    assert result is not None
+```bash
+uv run python .claude/scripts/record_findings.py . --findings-json - --phase <current_phase> --profile <name>... --gate-result <PASS|WARN|FAIL> [--open-request "<text>" ...] --out .claude/quality_reports/findings-<current_phase>.json
 ```
 
----
+An empty findings list (`[]`) is the normal clean report, valid only with `PASS` and no open request. Give every surviving MINOR a `disposition` and non-empty `reason`.
 
-## Quality Scoring Rubric
+| Gate | Requires |
+|---|---|
+| Phase-completion commit | `counts.critical == 0` and `counts.major == 0` in a fresh, matching report, a `disposition` and `reason` on every surviving MINOR, and `gate_result == "PASS"` with `open_requests == []` |
+| Push / PR | The same contract across every completed phase (leading phases dated before 2026-08-29 with no receipt file excepted); the `gate_result` and profile rules apply only to `schema_version >= 2` reports |
 
-### Python Source (`src/**/*.py`)
-
-| Severity | Issue | Deduction |
-|---|---|---|
-| Critical | Syntax errors / module won't import | -100 |
-| Critical | mypy type errors | -20 |
-| Critical | Security vulnerability (hardcoded secrets, injection, unsafe deser.) | -20 |
-| Critical | Missing tests for new public functions | -15 |
-| Major | Missing type hints on public functions | -10 |
-| Major | Missing Google-style docstrings on public functions | -5 |
-| Major | Deprecated types (`List`/`Dict`/`Optional`) | -5 |
-| Major | ruff lint errors | -3 per error |
-| Major | f-strings in logging | -3 |
-| Minor | Import order violation | -2 |
-| Minor | Line length > 120 chars | -1 per occurrence |
-
-### Test Files (`tests/**/*.py`)
-
-| Severity | Issue | Deduction |
-|---|---|---|
-| Critical | No assertions in test | -20 |
-| Critical | Test passes when it should fail | -20 |
-| Major | No edge cases | -10 |
-| Major | Inappropriate mocking (mocking what you own) | -5 |
-| Major | Missing parametrize for multi-input tests | -3 |
-
-### API Services (`service.py`, `src/api/**`)
-
-| Severity | Issue | Deduction |
-|---|---|---|
-| Critical | No Pydantic input validation | -15 |
-| Critical | No error handling on endpoints | -10 |
-| Major | Secrets in code (not env vars) | -20 |
-| Major | Missing async for I/O endpoints | -5 |
-| Major | No health check endpoint | -5 |
-
-### Config Files (`src/configs/**`)
-
-| Severity | Issue | Deduction |
-|---|---|---|
-| Critical | Hardcoded values that should be configurable | -10 |
-| Critical | Missing `__post_init__` validation | -5 |
-| Major | Config not registered with ConfigStore | -10 |
-
----
-
-## Gates
-
-| Score | Gate | Action |
-|---|---|---|
-| ≥ 95 | Excellence | Aspirational |
-| ≥ 90 | PR-ready | Ready for review/deploy |
-| ≥ 80 | Commit | Good enough to save |
-| < 80 | Block | List blocking issues, do not commit |
-
----
-
-## Common Pitfalls
-
-- **Never assume tests pass** — always run them.
-- **Deprecation warnings** = future breakage. Fix immediately, document in MEMORY.md.
-- **Mock-heavy tests passing ≠ real code works** — verify with at least one integration test.
-- **Partial testing** — run ALL tests, not just new ones. Catch regressions.
+The metadata matrix is exact: selecting the `ponytail` profile always emits `ponytail_reviewed: true` and a numeric `ponytail_findings` count; a report for an unselected profile omits both. Ponytail findings use these same gates. Required profiles by changed path: see **Review Profiles** in `workspace.instructions.md`.
