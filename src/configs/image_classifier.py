@@ -9,7 +9,8 @@ class ProjectConfig:
     project_name: str = "ImageClassifier"
     task_name: str = "training"
     seed: int = 2024
-    output_uri: Union[bool, str] = False
+    # True uploads the model to the ClearML file server; a URI such as s3://bucket/path also works
+    output_uri: Union[bool, str] = True
     execute_remotely: bool = False
     execution_queue: str = "default"
 
@@ -27,7 +28,7 @@ class ModuleConfig:
     freeze_base_model: bool = True
     freeze_callback_unfreeze_at_epoch: int = 20
     freeze_callback_initial_denom_lr: int = 100
-    checkpoint_model_id: Optional[str] = None
+    checkpoint_model_id: Optional[str] = None  # ClearML model ID to warm-start from
     show_log_progress_bar: bool = True
 
 
@@ -35,7 +36,7 @@ class ModuleConfig:
 class DataModuleConfig:
     dataset_path_or_id: str = "data/splits"
     batch_size: int = 512
-    num_workers: int = 0
+    num_workers: int = 0  # 0 means one DataLoader worker per CPU core
     rand_augment_string: str = (
         "rand-m5-n2-mstd0.5-inc1"  # Check https://timm.fast.ai/RandAugment to understand how it works
     )
@@ -49,7 +50,6 @@ class TrainerConfig:
     limit_val_batches: Optional[int] = None
     accumulate_grad_batches: int = 1
     deterministic: bool = True
-    resume_from_checkpoint: bool = False
     use_tuner: bool = False
 
 
@@ -62,11 +62,6 @@ class MainConfig:
 
 
 cs = ConfigStore.instance()
-cs.store(
-    name="main_config",
-    node=MainConfig,
-)
-
 cs.store(
     name="main_config",
     node=MainConfig,

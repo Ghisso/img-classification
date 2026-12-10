@@ -1,4 +1,9 @@
 import hydra
+
+# Import ClearML after Hydra and before @hydra.main runs: its Hydra binding then stores the
+# full config and the CLI overrides on the task, replays them on remote agents, and creates
+# one task per job in a multirun sweep.
+from clearml import Model, OutputModel, Task
 from configs.image_classifier import MainConfig
 
 
@@ -13,7 +18,6 @@ def train(cfg: MainConfig) -> None:
     from tempfile import TemporaryDirectory
 
     import torch
-    from clearml import Task, Model, OutputModel
     from lightning.pytorch import Trainer, seed_everything
     from lightning.pytorch.tuner import Tuner
     from lightning.pytorch.callbacks import (
@@ -36,15 +40,14 @@ def train(cfg: MainConfig) -> None:
         project_name=cfg.project_config.project_name,
         task_name=cfg.project_config.task_name,
         output_uri=cfg.project_config.output_uri,
+        # Hydra (not argparse/click) holds the config: this keeps CLI parsers of
+        # imported libraries (e.g. httpx) out of the task's hyperparameters
+        auto_connect_arg_parser=False,
         auto_connect_frameworks={
             "pytorch": False
         },  # we manually log the model after training
     )
 
-    Task.current_task().connect(cfg.project_config, name="Project")
-    Task.current_task().connect(cfg.module_config, name="Module")
-    Task.current_task().connect(cfg.datamodule_config, name="DataModule")
-    Task.current_task().connect(cfg.trainer_config, name="Trainer")
     Task.current_task().add_tags(
         [
             cfg.module_config.model_id,
@@ -55,57 +58,23 @@ def train(cfg: MainConfig) -> None:
 
     # Defining model
     pprint("Initializing model")
-    # Getting checkpoint if there is
-    checkpoint_path = None
+    model = ImageClassifier(
+        model_id=cfg.module_config.model_id,
+        num_classes=cfg.module_config.num_classes,
+        lr=cfg.module_config.lr,
+        scheduler_factor=cfg.module_config.scheduler_factor,
+        scheduler_patience=cfg.module_config.scheduler_patience,
+        scheduler_monitor_value=cfg.module_config.scheduler_monitor_value,
+        scheduler_min_lr=cfg.module_config.scheduler_min_lr,
+        scheduler_mode=cfg.module_config.scheduler_mode,
+        show_log_progress_bar=cfg.module_config.show_log_progress_bar,
+    )
+    # Warm start from the weights of a model registered by a previous run
     if cfg.module_config.checkpoint_model_id is not None:
-        try:
-            checkpoint_path = Model(
-                cfg.module_config.checkpoint_model_id
-            ).get_local_copy()
-        except:
-            pprint(
-                f"Could not download checkpoint with model_id: {cfg.module_config.checkpoint_model_id}"
-            )
-            pprint("Exiting")
-            Task.current_task().mark_failed()
-            exit(-1)
-
-        # If resuming from checkpoint, load model from checkpoint and keep the original values
-        if cfg.trainer_config.resume_from_checkpoint:
-            model = ImageClassifier.load_from_checkpoint(
-                checkpoint_path=checkpoint_path,
-                is_resuming=True,
-                show_log_progress_bar=cfg.module_config.show_log_progress_bar,
-            )
-        # If not resuming from checkpoint, load model from checkpoint and change the values
-        else:
-            model = ImageClassifier.load_from_checkpoint(
-                checkpoint_path=checkpoint_path,
-                model_id=cfg.module_config.model_id,
-                num_classes=cfg.module_config.num_classes,
-                lr=cfg.module_config.lr,
-                scheduler_factor=cfg.module_config.scheduler_factor,
-                scheduler_patience=cfg.module_config.scheduler_patience,
-                scheduler_monitor_value=cfg.module_config.scheduler_monitor_value,
-                scheduler_min_lr=cfg.module_config.scheduler_min_lr,
-                scheduler_mode=cfg.module_config.scheduler_mode,
-                is_resuming=cfg.trainer_config.resume_from_checkpoint,
-                show_log_progress_bar=cfg.module_config.show_log_progress_bar,
-            )
-    # If there is no checkpoint, create a new model
-    else:
-        model = ImageClassifier(
-            model_id=cfg.module_config.model_id,
-            num_classes=cfg.module_config.num_classes,
-            lr=cfg.module_config.lr,
-            scheduler_factor=cfg.module_config.scheduler_factor,
-            scheduler_patience=cfg.module_config.scheduler_patience,
-            scheduler_monitor_value=cfg.module_config.scheduler_monitor_value,
-            scheduler_min_lr=cfg.module_config.scheduler_min_lr,
-            scheduler_mode=cfg.module_config.scheduler_mode,
-            is_resuming=False,
-            show_log_progress_bar=cfg.module_config.show_log_progress_bar,
+        weights_path = Model(cfg.module_config.checkpoint_model_id).get_local_copy(
+            raise_on_error=True
         )
+        model.model.load_state_dict(torch.load(weights_path, map_location="cpu"))
 
     # Defining transforms
     pprint("Initializing transforms")
@@ -121,24 +90,19 @@ def train(cfg: MainConfig) -> None:
 
     # Defining datamodule
     pprint("Initializing datamodule")
-    try:
-        datamodule = ImageClassificationDataModule(
-            dataset_path_or_id=cfg.datamodule_config.dataset_path_or_id,
-            batch_size=cfg.datamodule_config.batch_size,
-            num_workers=cfg.datamodule_config.num_workers,
-            train_transforms=train_transforms,
-            val_transforms=val_transforms,
-        )
-    except Exception:
-        pprint(
-            f"Could not download dataset with dataset_id: {cfg.datamodule_config.dataset_id}"
-        )
-        pprint("Exiting")
-        exit(-1)
+    datamodule = ImageClassificationDataModule(
+        dataset_path_or_id=cfg.datamodule_config.dataset_path_or_id,
+        batch_size=cfg.datamodule_config.batch_size,
+        num_workers=cfg.datamodule_config.num_workers,
+        train_transforms=train_transforms,
+        val_transforms=val_transforms,
+    )
 
     # Defining callbacks
     pprint("Setting up callbacks")
-    tempdir = TemporaryDirectory().name
+    # Keep a reference to the handle: the folder is deleted when it is garbage-collected
+    tempdir_handle = TemporaryDirectory()
+    tempdir = tempdir_handle.name
 
     checkpoint_callback = ModelCheckpoint(
         dirpath=tempdir,
@@ -194,16 +158,14 @@ def train(cfg: MainConfig) -> None:
             queue_name=cfg.project_config.execution_queue
         )
     pprint("Training")
-    if not cfg.trainer_config.resume_from_checkpoint:
-        checkpoint_path = None
     if cfg.trainer_config.use_tuner:
         tuner = Tuner(trainer)
         tuner.scale_batch_size(model, datamodule=datamodule, max_trials=10)
         tuner.lr_find(model, datamodule=datamodule, max_lr=1e-1, min_lr=1e-7)
-    trainer.fit(model, datamodule=datamodule, ckpt_path=checkpoint_path)
+    trainer.fit(model, datamodule=datamodule)
     pprint("Training done")
 
-    # Saving the best model checkpoint, track in ClearML and push to S3
+    # Saving the best model weights, tracked in ClearML and uploaded to its output_uri
     pprint("Loading best checkpoint")
     model = ImageClassifier.load_from_checkpoint(checkpoint_callback.best_model_path)
     tags = [
@@ -231,12 +193,11 @@ def train(cfg: MainConfig) -> None:
     output_model.update_weights(
         weights_filename=str(torch_model_path),
         auto_delete_file=False,
-        upload_uri=cfg.project_config.output_uri,
     )
     output_model.update_labels(datamodule.class_labels)
     for k, v in metadata.items():
         output_model.set_metadata(k, v, v_type=type(v).__name__)
-    pprint("Pushing model to S3")
+    pprint("Uploading model")
     OutputModel.wait_for_uploads()
 
     pprint("Evaluating")
@@ -250,6 +211,7 @@ def train(cfg: MainConfig) -> None:
     except Exception as e:
         pprint("Could not evaluate model")
         print(e)
+    tempdir_handle.cleanup()
     pprint("Done")
 
 

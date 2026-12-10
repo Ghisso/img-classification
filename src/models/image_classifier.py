@@ -23,7 +23,6 @@ class ImageClassifier(pl.LightningModule):
         scheduler_monitor_value: str = "loss/val",
         scheduler_min_lr: float = 1e-6,
         scheduler_mode: str = "min",
-        is_resuming: bool = False,
         show_log_progress_bar: bool = True,
     ):
         super().__init__()
@@ -42,7 +41,6 @@ class ImageClassifier(pl.LightningModule):
         self.scheduler_monitor_value = scheduler_monitor_value
         self.scheduler_min_lr = scheduler_min_lr
         self.scheduler_mode = scheduler_mode
-        self.is_resuming = is_resuming
         self.show_log_progress_bar = show_log_progress_bar
         metric = MetricCollection(
             {
@@ -122,12 +120,11 @@ class ImageClassificationBaseModelFreezeUnfreezeCallback(BaseFinetuning):
         self.train_bn = train_bn
 
     def freeze_before_training(self, pl_module):
-        if not pl_module.is_resuming:
-            print("Freezing base model")
-            self.freeze(
-                list(pl_module.model.children())[:-1],
-                train_bn=self.train_bn,
-            )
+        print("Freezing base model")
+        self.freeze(
+            list(pl_module.model.children())[:-1],
+            train_bn=self.train_bn,
+        )
         print("Freezing base model done")
 
     def finetune_function(self, pl_module, epoch, optimizer):

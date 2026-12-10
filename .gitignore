@@ -162,16 +162,22 @@ cython_debug/
 data/*
 multirun/
 outputs/
+.devcontainer/
 
 # BEGIN multi-agent bootstrap generated/private AI content
 .claude/
 .codex/
+.agents/
 .github/agents/
 .github/hooks/
 .github/instructions/
 .github/copilot-instructions.md
 .vscode/mcp.json
 .mcp.json
+.claude/quality_reports/
 AGENTS.md
 CLAUDE.md
+.uv-cache/
+.context-mode-provenance.secret*
+openwiki/.run.json
 # END multi-agent bootstrap generated/private AI content
